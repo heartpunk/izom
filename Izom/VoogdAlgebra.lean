@@ -37,7 +37,7 @@ Each law corresponds to a proved lemma in the Coq mechanization:
 set_option autoImplicit false
 set_option relaxedAutoImplicit false
 
-/-- Algebraic structure of symbolic execution over an instruction set architecture.
+/-- Algebraic structure of symbolic execution over an opaque operation carrier.
 
     Abstracts the substitution/path-condition algebra from ICTAC-DenotSymbEx.
     Substitutions form a monoid under `compose_sub` with identity `id_sub`.

@@ -1,0 +1,9 @@
+No remaining proof goals in Izom/FlorpRecoveryGoal.lean.
+
+PASS: nix develop --command lake build Izom.FlorpInstantiation
+PASS: nix develop --command lake env lean Izom/FlorpRecoveryGoal.lean
+
+Checked theorem dependencies:
+florp_replay_correspondence: propext, Quot.sound
+recover_florp: propext, Classical.choice, Quot.sound
+No sorryAx or new axioms.

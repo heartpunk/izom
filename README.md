@@ -1,25 +1,70 @@
 # Izom
 
-Foundations for native anti-unification and trace recovery. The `Izom` library contains typed bitvector expressions and their semantics, concrete trace execution and symbolic compilation, and the Voogd composition algebra. Anti-unification and its recovery theorem remain to be implemented.
+Typed anti-unification and trace recovery in Lean. The library contains
+bitvector expression semantics, concrete trace execution, symbolic compilation,
+the Voogd composition algebra, and an exploratory glarp/glorp/florp setup.
+The recovery proofs remain unfinished.
 
-Enter `nix develop`, then run `lake build`. Elan uses the pinned `lean-toolchain` and may download it on first use. No executable exists yet.
+Enter `nix develop`, then run `lake build`. Elan uses the pinned `lean-toolchain`
+and may download it on first use. No executable exists yet. The root build
+currently reports the intentionally unfinished original recovery theorem.
 
-The `isa-replay-exploration` bookmark starts from WIP parent `75bc7378`.
-`Izom/ISAReplay.lean` explores instruction codecs, typed opcode operands, opaque
-ISA replay, and PCs derived from recorded control outcomes. Build it independently
-with `nix develop --command lake build Izom.ISAReplay`; it has no proof holes.
-Both Voogd branch composition and a first-order state-expression/PC representation
-are proved equivalent to ordered concrete replay. Specialization commutes with
-operand interpretation and preserves replay, including its derived guards.
+The `glarp-glorp-explorp` bookmark explores three distinct objects in
+`Izom/GlarpGlorpFlorp.lean`:
 
-The reference package bundles trusted exhaustive capture and separating coverage
-over native subterm observations. Coverage plus AU reconstruction already proves
-agreement of the full opcode/location/control skeleton. `TraceAUResult` is a
-list-native specification, not an executable AU implementation.
+- Glarp: a callable function with typed input/output positions. No bound operands.
+- Glorp: that function plus callable observations and test/branch information.
+  No particular application or observed execution values are stored here.
+- Florp: inductive compositions of applications. Bindings, sources, destinations,
+  concrete observations, and connections between applications belong here.
 
-Run `nix develop --command lake env lean Izom/ISARecoveryGoal.lean` to display the
-intentional remaining goal: class-wide replay correspondence between native
-reference records and the generalized candidate. The connection between AU hole
-bindings, native sharing observations, and initial-state operand environments is
-still open. No recovery assumption is hidden in the reference package. The root
-build also retains the original unfinished `Izom/RecoveryGoal.lean` theorem.
+Concrete and symbolic Florps use the same Glarp/Glorp functions. Grounding
+changes application expressions into values; it does not change the functions.
+Output references are called `outputIndex`. Trusted enrichment preserves the
+original callable Glarp. The reference, coverage hypothesis, and AU reconstruction
+and leastness contracts are explicit. Corresponding starting environments are
+specified separately from replay correctness.
+
+`Izom/FlorpVoogd.lean` connects this setup to the existing Voogd algebra.
+A replay frame carries the symbolic valuation, concrete configuration, and
+previous applications. Symbolic Florps denote Voogd collections of branches;
+sequencing uses `Branch.compose`, and both branch suffixes have derived choice
+conditions. The recovery-statement adapter is proved conditional on combinator
+replay correspondence; it does not assume recovery.
+
+Build the connected definitions with
+`nix develop --command lake build Izom.FlorpVoogd`.
+Run `nix develop --command lake env lean Izom/FlorpRecoveryGoal.lean` to check
+the completed replay and recovery proofs. Verification results are saved in
+`Izom/FlorpRecoveryGoals.txt`. All combinator replay cases are proved with
+arbitrary starting valuation, state, and history. Both recovery directions
+are proved, including equality of the reference and learned shape class;
+the replay hypothesis can be supplied by `florp_replay_correspondence`.
+
+Recovery is indexed by one shape class on both sides: the reference witness
+must have shape p, and the learned template is exactly the AU candidate for p.
+No arbitrary learned class may be substituted. Structural shape is defined by
+erasing values from Florp; class labels are computed from that structure.
+Grounding preserves shape, and the AU candidate's class follows from sample
+reconstruction and coverage. No additional shape-preservation axiom is assumed.
+
+Reference and learned semantics interpret the same Florp representation.
+`Reference.behavior` takes the concrete Florp being interpreted; there is no
+separate reference-membership predicate. Captured records retain their actual
+feasibility and trusted-enrichment evidence. The supplied reference operational
+correspondence is independent of AU.
+
+`CoveringExecutions.candidate_layout` proves that an AU candidate has the same
+operation/control layout as every feasible reference Florp in its class.
+`reference_constraints` transports sampled constants and shared observations
+to the full class using the existing separating-coverage laws.
+`Izom/FlorpInstantiation.lean` constructs one substitution from reference
+occurrences and proves `CoveringExecutions.reference_instance` for every
+feasible reference Florp. The existing starting-environment correspondence
+then grounds the AU candidate to that Florp, preserving its path condition
+and final configuration. Build the witness proof with
+`nix develop --command lake build Izom.FlorpInstantiation`.
+
+The earlier ISA exploration, including its old application-based abstraction,
+is preserved in parent revision `cda3d34b`; its superseded files are retired
+from the current tree. WIP ancestor `75bc7378` remains in history.
