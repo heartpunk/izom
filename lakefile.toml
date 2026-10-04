@@ -1,0 +1,6 @@
+name = "izom"
+version = "0.1.0"
+defaultTargets = ["Izom"]
+
+[[lean_lib]]
+name = "Izom"
