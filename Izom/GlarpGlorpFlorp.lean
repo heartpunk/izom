@@ -562,6 +562,7 @@ theorem CoveringExecutions.reference_constraints
 
 /-- The reference and AU candidate have different variable names. Their initial
 values are related by the AU substitution for the same reference execution.
+Agreement is required only at variable occurrences in the candidate.
 This specifies input binding only, not PC satisfaction or final-state recovery. -/
 structure StartingEnvironments
     (ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
@@ -571,22 +572,11 @@ structure StartingEnvironments
   corresponds : ∀ p θ f initial final,
     covered.shape f = p → ref.behavior f initial final →
     specialize θ (au p).candidate = ref.encodeRecord f →
-    candidateEnv p initial = correspondingEnv ref.primitive (ref.inputEnv initial) θ
+    ∀ (position : ObservationPosition) (s : sig.sort) (x : V s),
+      observeSubterm (au p).candidate position = some ⟨s, .var x⟩ →
+      candidateEnv p initial s x =
+        correspondingEnv ref.primitive (ref.inputEnv initial) θ s x
 
-theorem StartingEnvironments.ground_correspondence
-    {ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
-      (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error)}
-    {covered : CoveringExecutions ref} {au : ∀ p, AUResult (sampleRecords covered p)}
-    (envs : StartingEnvironments ref covered au)
-    (p : covered.PathShape) (θ : Izom.Plotkin.Substitution sig V V)
-    (f : Concrete) (initial final : Config)
-    (shapeEq : covered.shape f = p)
-    (feasible : ref.behavior f initial final)
-    (reconstructed : specialize θ (au p).candidate = ref.encodeRecord f) :
-    ground ref.primitive (envs.candidateEnv p initial) (au p).candidate = f := by
-  rw [envs.corresponds p θ f initial final shapeEq feasible reconstructed]
-  rw [← ground_specialize, reconstructed]
-  exact ref.recordRoundTrip f initial
 
 def RecoveryStatement (ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
     (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error))

@@ -487,4 +487,73 @@ theorem CoveringExecutions.reference_instance
   obtain ⟨constants, sharing⟩ := covered.reference_constraints p f initial final shapeEq feasible
   exact AUResult.covered_instance (au p) (ref.encodeRecord f) constants sharing sameLayout
 
+
+/-- Only the values at actual variable occurrences affect grounding. -/
+theorem ground_eq_of_occurrence_agreement
+    {sig : Izom.Plotkin.Signature} {V D Cell : sig.sort → Type}
+    {Location Exit Error : Type}
+    (primitive : PrimitiveMeaning sig D)
+    (left right : (s : sig.sort) → V s → D s)
+    (candidate : SymbolicFlorp sig V D Cell Location Exit Error)
+    (agreement : ∀ (position : ObservationPosition) (s : sig.sort) (x : V s),
+      observeSubterm candidate position = some ⟨s, .var x⟩ →
+      left s x = right s x) :
+    ground primitive left candidate = ground primitive right candidate := by
+  have termAgreement : ∀ {s : sig.sort} (t : Izom.Plotkin.Term sig V s)
+      (position : ObservationPosition),
+      observeSubterm candidate position = some ⟨s, t⟩ →
+      Izom.Plotkin.interpret primitive left t =
+        Izom.Plotkin.interpret primitive right t := by
+    intro s t
+    induction t with
+    | var x =>
+        intro position occurs
+        exact agreement position _ x occurs
+    | app op args ih =>
+        intro position occurs
+        simp only [Izom.Plotkin.interpret]
+        apply congrArg (primitive op)
+        funext i
+        exact ih i { position with subtermPath := position.subtermPath ++ [i.val] }
+          (observeSubterm_child candidate position op args occurs i)
+  apply Florp.eq_of_shape_observations
+  · rw [shape_ground, shape_ground]
+  · intro position
+    unfold ground
+    rw [Florp.observeValue_map, Florp.observeValue_map]
+    cases atRoot : candidate.observeValue position with
+    | none => rfl
+    | some root =>
+        obtain ⟨s, t⟩ := root
+        have occurs : observeSubterm candidate { position with subtermPath := [] } =
+            some ⟨s, t⟩ := by
+          unfold observeSubterm observeRoot
+          change (candidate.observeValue position).bind
+            (fun root => observeTermAt root.2 []) = some ⟨s, t⟩
+          rw [atRoot]
+          simp [observeTermAt]
+        have equal := termAgreement t { position with subtermPath := [] } occurs
+        simpa only [Option.map_some] using congrArg
+          (fun value => some (⟨s, value⟩ : (s : sig.sort) × D s)) equal
+
+theorem StartingEnvironments.ground_correspondence
+    {ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
+      (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error)}
+    {covered : CoveringExecutions ref} {au : ∀ p, AUResult (sampleRecords covered p)}
+    (envs : StartingEnvironments ref covered au)
+    (p : covered.PathShape) (θ : Izom.Plotkin.Substitution sig V V)
+    (f : ConcreteFlorp sig D Cell Location Exit Error) (initial final : Configuration State Location Exit)
+    (shapeEq : covered.shape f = p)
+    (feasible : ref.behavior f initial final)
+    (reconstructed : specialize θ (au p).candidate = ref.encodeRecord f) :
+    ground ref.primitive (envs.candidateEnv p initial) (au p).candidate = f := by
+  have equal := ground_eq_of_occurrence_agreement ref.primitive
+    (envs.candidateEnv p initial)
+    (correspondingEnv ref.primitive (ref.inputEnv initial) θ)
+    (au p).candidate
+    (envs.corresponds p θ f initial final shapeEq feasible reconstructed)
+  rw [equal]
+  rw [← ground_specialize, reconstructed]
+  exact ref.recordRoundTrip f initial
+
 end ISARecovery.Explorp
