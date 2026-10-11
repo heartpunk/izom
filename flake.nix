@@ -1,6 +1,6 @@
 {
   description = "Izom native anti-unification and trace recovery";
-  inputs.ifrl.url = "git+ssh://git@github.com/heartpunk/ifrl.git?rev=46c35e52726d1f595d9d25e453062f5af1905db9";
+  inputs.ifrl.url = "git+ssh://git@github.com/heartpunk/ifrl.git?rev=04f9fb38cf205ab091cb690b6b58f711b65edf54";
   inputs.nixpkgs.follows = "ifrl/nixpkgs";
   outputs = { nixpkgs, ifrl, ... }:
     let systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
