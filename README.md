@@ -3,11 +3,9 @@
 Typed anti-unification and trace recovery in Lean. The library contains
 bitvector expression semantics, concrete trace execution, symbolic compilation,
 the Voogd composition algebra, and an exploratory glarp/glorp/florp setup.
-The recovery proofs remain unfinished.
 
 Enter `nix develop`, then run `lake build`. Elan uses the pinned `lean-toolchain`
-and may download it on first use. No executable exists yet. The root build
-currently reports the intentionally unfinished original recovery theorem.
+and may download it on first use. No executable exists yet.
 
 The `glarp-glorp-explorp` bookmark explores three distinct objects in
 `Izom/GlarpGlorpFlorp.lean`:
