@@ -5,3 +5,5 @@ import Izom.Coverage
 import Izom.Memo
 import Izom.GlarpGlorpFlorp
 import Izom.FlorpVoogd
+import Izom.FlorpInstantiation
+import Izom.FlorpRecoveryGoal
