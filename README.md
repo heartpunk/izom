@@ -7,8 +7,10 @@ the Voogd composition algebra, and an exploratory glarp/glorp/florp setup.
 Enter `nix develop`, then run `lake build`. Elan uses the pinned `lean-toolchain`
 and may download it on first use. No executable exists yet.
 
-The `glarp-glorp-explorp` bookmark explores three distinct objects in
-`Izom/GlarpGlorpFlorp.lean`:
+The exploratory `glarp-glorp-explorp` bookmark ended at
+[`015b645`](https://github.com/heartpunk/izom/commit/015b645588decb22e9932f6e78f00ffcb5384a27),
+an ancestor of `main`. No separate branch is needed. The current definitions
+are in [`Izom/GlarpGlorpFlorp.lean`](Izom/GlarpGlorpFlorp.lean):
 
 - Glarp: a callable function with typed input/output positions. No bound operands.
 - Glorp: that function plus callable observations and test/branch information.
