@@ -48,11 +48,29 @@ erasing values from Florp; class labels are computed from that structure.
 Grounding preserves shape, and the AU candidate's class follows from sample
 reconstruction and coverage. No additional shape-preservation axiom is assumed.
 
-Reference and learned semantics interpret the same Florp representation.
-`Reference.behavior` takes the concrete Florp being interpreted; there is no
-separate reference-membership predicate. Captured records retain their actual
-feasibility and trusted-enrichment evidence. The supplied reference operational
-correspondence is independent of AU.
+Supply `Reference.behavior` for the complete source program independently of
+sampling and AU. Raw `denotes` can replay unrelated programs and even different
+enrichments of the same Glarp. The source has two representation obligations.
+
+- `Reference.sound` requires every source execution to replay and satisfy
+  `Oracle.Agrees` for every application, including both branch suffixes.
+  This fixes the callable decision. Its result can vary with the inputs.
+  Each `CapturedExecution` now carries source evidence, from which feasibility
+  and agreement follow.
+- `Reference.completeOnLayout` requires every agreeing replay on a layout
+  realized by the source to be source behavior, for all operands and starting
+  configurations. A source with additional hidden constraints must represent
+  them in replay to meet this obligation.
+
+Coverage still ranges over **all** source executions. It cannot certify that
+an external program was faithfully represented or restore omitted layouts.
+`CoveringExecutions.candidate_source` proves that the candidate has a realized
+layout. `Reference.correspondence` then gives exact replay on that layout.
+
+Run `nix develop --command bash .ci/lean.sh` for the build and the
+[one-bit regression](checks/OracleAgreement.lean). It constructs coverage,
+recovers both exits, and rejects constant decisions even when they agree
+with the observed exit on one input.
 
 `CoveringExecutions.candidate_layout` proves that an AU candidate has the same
 operation/control layout as every feasible reference Florp in its class.
