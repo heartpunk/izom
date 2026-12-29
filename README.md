@@ -68,3 +68,7 @@ and final configuration. Build the witness proof with
 The earlier ISA exploration, including its old application-based abstraction,
 is preserved in parent revision `cda3d34b`; its superseded files are retired
 from the current tree. WIP ancestor `75bc7378` remains in history.
+
+[Local recovery and separating samples](LocalRecovery.md) explains the
+checked per-class capture bound and the additional conditions for reusing
+lower-level operations across callers.
