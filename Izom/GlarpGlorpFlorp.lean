@@ -2,11 +2,17 @@ import Izom.NativeTerm
 import Izom.Coverage
 
 /-!
-Glarp is a callable function with typed inputs/outputs, never an application.
-Glorp enriches that function without supplying arguments. Florp supplies arguments
-and composes applications. Concrete and symbolic Florps use the SAME functions.
-Grounding and valuation correspondence are proved here. FlorpVoogd connects
-these definitions to the existing Voogd algebra; recovery remains open.
+A Glarp is a callable with typed inputs and outputs, opaque at this level.
+A Glorp enriches it with semantic observations without binding arguments.
+
+A Flarp is trace evidence about Glarps, not yet a semantic description of how
+their applications compose. A Florp supplies that description: it binds arguments
+and composes applications of Glorps. Concrete and symbolic Florps use the same
+callables. Flarp names the evidence here; it is not a Lean type in this module.
+
+This module proves grounding and valuation correspondence. FlorpVoogd connects
+the definitions to the Voogd algebra. FlorpRecoveryGoal proves `recover_florp`
+under the stated reference, coverage, anti-unification, and replay premises.
 -/
 namespace ISARecovery.Explorp
 
