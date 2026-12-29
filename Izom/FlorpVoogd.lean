@@ -98,6 +98,40 @@ def florpModel (carrier : Carrier sig.sort D Cell State Encoding Error)
       b = Izom.Voogd.Branch.compose replayISA
         (choiceBranch carrier primitive a choice) continuation
 
+/-- Pairwise disjointness of Florp path conditions (ICTAC 2023, Lemma 1).
+Two branches accepting the same frame are equal as branches, even away from
+that frame. This uses the deterministic choice of a Florp, so it need not
+hold for arbitrary Voogd branch models. -/
+theorem florpModel_eq_of_satisfied
+    (carrier : Carrier sig.sort D Cell State Encoding Error) (primitive : Primitive)
+    (f : Symbolic) :
+    ∀ (initial : Frame) (b c : Izom.Voogd.Branch (Frame → Frame) (Frame → Prop)),
+      florpModel carrier primitive f b → florpModel carrier primitive f c →
+      b.satisfiedBy replayISA initial → c.satisfiedBy replayISA initial → b = c := by
+  induction f with
+  | empty | step _ =>
+      intro _ _ _ hb hc _ _
+      exact hb.trans hc.symm
+  | seq first second ihFirst ihSecond =>
+      intro initial b c hb hc sb sc
+      obtain ⟨left, right, hl, hr, rfl⟩ := hb
+      obtain ⟨left', right', hl', hr', rfl⟩ := hc
+      obtain ⟨sl, sr⟩ := (Izom.Voogd.Branch.compose_satisfiedBy replayISA _ _ initial).mp sb
+      obtain ⟨sl', sr'⟩ := (Izom.Voogd.Branch.compose_satisfiedBy replayISA _ _ initial).mp sc
+      cases ihFirst initial left left' hl hl' sl sl'
+      cases ihSecond (left.effect replayISA initial) right right' hr hr' sr sr'
+      rfl
+  | branch a suffix ih =>
+      intro initial b c hb hc sb sc
+      obtain ⟨choice, tail, ht, rfl⟩ := hb
+      obtain ⟨other, tail', ht', rfl⟩ := hc
+      obtain ⟨guard, st⟩ := (Izom.Voogd.Branch.compose_satisfiedBy replayISA _ _ initial).mp sb
+      obtain ⟨guard', st'⟩ := (Izom.Voogd.Branch.compose_satisfiedBy replayISA _ _ initial).mp sc
+      have same : choice = other := guard.2.2.symm.trans guard'.2.2
+      cases same
+      cases ih choice (applicationEffect carrier primitive a initial) tail tail' ht ht' st st'
+      rfl
+
 /-- Symbolic meaning is Voogd path membership, PC satisfaction, and evaluation. -/
 def voogdDenotes (carrier : Carrier sig.sort D Cell State Encoding Error)
     (primitive : Primitive) (f : Symbolic) (initial final : Frame) : Prop :=
