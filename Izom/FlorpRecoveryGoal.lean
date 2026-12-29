@@ -145,6 +145,40 @@ private theorem map_eq_empty
     (h : f.map values = Florp.empty) : f = Florp.empty := by
   cases f <;> simp_all [Florp.map]
 
+/-- Changing operands preserves enrichment because shape retains operations. -/
+theorem Oracle.agrees_of_shape_eq
+    {Kind : Type} {Value A B Cell : Kind → Type} {Location Exit Error : Type}
+    {oracle : Oracle Kind Value Cell Error}
+    {f : Florp Kind Value A Cell Location Exit Error}
+    {g : Florp Kind Value B Cell Location Exit Error}
+    (same : f.shape = g.shape) (trusted : oracle.Agrees g) : oracle.Agrees f := by
+  have erased : oracle.Agrees g.shape := by
+    unfold Oracle.Agrees Florp.shape
+    rw [Florp.applications_map]
+    intro a ha
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+    exact trusted b hb
+  rw [← same] at erased
+  intro a ha
+  apply erased (a.map (fun _ _ => ()))
+  rw [Florp.shape, Florp.applications_map]
+  exact List.mem_map_of_mem ha
+
+/-- Replay is exact on the layouts realized by the source. A witness fixes
+only the layout, leaving the new operands and configurations unrestricted. -/
+theorem Reference.correspondence
+    {sig : Izom.Plotkin.Signature} {V D Cell : sig.sort → Type}
+    {State Location Exit Error Encoding : Type}
+    (ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
+      (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error))
+    {g f : ConcreteFlorp sig D Cell Location Exit Error}
+    {i j : Configuration State Location Exit} (source : ref.behavior g i j)
+    (same : f.shape = g.shape) (initial final : Configuration State Location Exit) :
+    ref.behavior f initial final ↔ denotes ref.carrier [] f initial final :=
+  ⟨fun h => (ref.sound _ _ _ h).2,
+    ref.completeOnLayout g i j source f initial final same
+      (Oracle.agrees_of_shape_eq same (ref.sound g i j source).1)⟩
+
 theorem recover_florp
     {sig : Izom.Plotkin.Signature} {V D Cell : sig.sort → Type}
     {State Location Exit Error Encoding : Type}
@@ -159,15 +193,17 @@ theorem recover_florp
   intro p initial final
   constructor
   · rintro ⟨execution, rfl, referenceExecution⟩
-    have feasible := (ref.correspondence execution initial final).mp referenceExecution
+    have feasible := (ref.sound execution initial final referenceExecution).2
     obtain ⟨θ, reconstructed⟩ := covered.reference_instance au
       (covered.shape execution) execution initial final rfl referenceExecution
     rw [envs.ground_correspondence (covered.shape execution) θ execution
       initial final rfl referenceExecution reconstructed]
     exact feasible
   · intro learnedExecution
-    refine ⟨ground ref.primitive (envs.candidateEnv p initial) (au p).candidate,
-      ?_, (ref.correspondence _ initial final).mpr learnedExecution⟩
-    exact covered.candidate_shape au p (envs.candidateEnv p initial)
+    obtain ⟨g, i, j, source, _, sameLayout⟩ := covered.candidate_source au p
+    have same := (shape_ground ref.primitive (envs.candidateEnv p initial)
+      (au p).candidate).trans sameLayout
+    exact ⟨_, covered.candidate_shape au p (envs.candidateEnv p initial),
+      (ref.correspondence source same initial final).mpr learnedExecution⟩
 
 end ISARecovery.Explorp

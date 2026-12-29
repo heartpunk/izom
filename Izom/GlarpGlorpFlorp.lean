@@ -111,6 +111,13 @@ def Florp.applications {Kind : Type} {Value Argument Cell : Kind → Type}
   | .seq first second => first.applications ++ second.applications
   | .branch a suffix => a :: ((suffix false).applications ++ (suffix true).applications)
 
+/-- Agreement concerns every callable in the representation, including both
+branch suffixes. The chosen successor still depends on the particular inputs. -/
+def Oracle.Agrees {Kind : Type} {Value Argument Cell : Kind → Type}
+    {Location Exit Error : Type} (oracle : Oracle Kind Value Cell Error)
+    (f : Florp Kind Value Argument Cell Location Exit Error) : Prop :=
+  ∀ a ∈ f.applications, oracle.enrich a.operation.glarp = a.operation
+
 section Mapping
 variable {Kind : Type} {Value A B Cell : Kind → Type} {Location Exit Error : Type}
 
@@ -311,15 +318,29 @@ theorem ground_specialize
   funext s t
   exact Izom.Plotkin.interpret_substitute primitive env θ t
 
+/-- Structural shape erases values and retains Glorps, sources, destinations,
+control locations, and combinators. It applies to concrete or symbolic Florps. -/
+def Florp.shape
+    {Kind : Type} {Value Argument Cell : Kind → Type} {Location Exit Error : Type}
+    (f : Florp Kind Value Argument Cell Location Exit Error) :
+    Florp Kind Value (fun _ => Unit) Cell Location Exit Error :=
+  f.map (fun _ _ => ())
+
 structure Reference where
   carrier : Carrier sig.sort D Cell State Encoding Error
   oracle : Oracle sig.sort D Cell Error
   primitive : (op : sig.operator) → ((i : Fin (sig.arity op)) → D (sig.domain op i)) → D (sig.codomain op)
   inputEnv : Config → (s : sig.sort) → V s → D s
-  /-- Reference interpretation of the shared Florp structure. -/
+  /-- Source executions, independently of capture, class labels and AU. -/
   behavior : Concrete → Config → Config → Prop
-  correspondence : ∀ f initial final, behavior f initial final ↔
-    denotes carrier [] f initial final
+  /-- Every source execution must already have the trusted enrichment. -/
+  sound : ∀ f initial final, behavior f initial final →
+    oracle.Agrees f ∧ denotes carrier [] f initial final
+  /-- Once the source realizes a layout, replay must characterize it for
+  *all* operands and configurations, including those never captured. -/
+  completeOnLayout : ∀ g i j, behavior g i j → ∀ f initial final,
+    f.shape = g.shape → oracle.Agrees f → denotes carrier [] f initial final →
+    behavior f initial final
   encodeRecord : Concrete → Symbolic
   recordRoundTrip : ∀ f initial, ground primitive (inputEnv initial) (encodeRecord f) = f
 
@@ -328,9 +349,20 @@ structure CapturedExecution (ref : Reference (sig := sig) (V := V) (D := D) (Cel
   initial : Config
   final : Config
   execution : Concrete
-  feasible : denotes ref.carrier [] execution initial final
-  enriched : ∀ a ∈ execution.applications,
-    ref.oracle.enrich a.operation.glarp = a.operation
+  source : ref.behavior execution initial final
+
+namespace CapturedExecution
+variable {ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
+    (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error)}
+
+theorem feasible (cap : CapturedExecution ref) :
+    denotes ref.carrier [] cap.execution cap.initial cap.final :=
+  (ref.sound _ _ _ cap.source).2
+
+theorem enriched (cap : CapturedExecution ref) : ref.oracle.Agrees cap.execution :=
+  (ref.sound _ _ _ cap.source).1
+
+end CapturedExecution
 
 structure AUResult (samples : List Symbolic) where
   candidate : Symbolic
@@ -432,14 +464,6 @@ def observe (f : Symbolic) (position : ObservationPosition) :
   | .term => some (.term ⟨_, term⟩)
   | .operator => (observeOperator term).map Observation.operator
 
-/-- Structural shape erases values and retains Glorps, sources, destinations,
-control locations, and combinators. It applies to concrete or symbolic Florps. -/
-def Florp.shape
-    {Kind : Type} {Value Argument Cell : Kind → Type} {Location Exit Error : Type}
-    (f : Florp Kind Value Argument Cell Location Exit Error) :
-    Florp Kind Value (fun _ => Unit) Cell Location Exit Error :=
-  f.map (fun _ _ => ())
-
 theorem Florp.shape_map
     {Kind : Type} {Value A B Cell : Kind → Type} {Location Exit Error : Type}
     (values : (s : Kind) → A s → B s)
@@ -515,20 +539,28 @@ theorem CoveringExecutions.candidate_layout
     (coverage.sampleMembership sample member) (ref.encodeRecord f)
       ⟨f, initial, final, shapeEq, rfl, feasible⟩)
 
-/-- Every AU candidate has its supplied class index. This follows from sample
-reconstruction and class membership, not a new recovery hypothesis. -/
+/-- A candidate inherits an actual source layout by reconstruction of a
+class member. The witness need not run on the candidate's current input. -/
+theorem CoveringExecutions.candidate_source
+    {ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
+      (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error)}
+    (covered : CoveringExecutions ref) (au : ∀ p, AUResult (sampleRecords covered p))
+    (p : covered.PathShape) :
+    ∃ f i j, ref.behavior f i j ∧ covered.shape f = p ∧ layout (au p).candidate = f.shape := by
+  have coverage := covered.separating p
+  obtain ⟨sample, member⟩ := List.exists_mem_of_ne_nil (sampleRecords covered p) coverage.nonempty
+  obtain ⟨f, i, j, shapeEq, _, feasible⟩ := coverage.sampleMembership sample member
+  exact ⟨f, i, j, feasible, shapeEq,
+    (covered.candidate_layout au p f i j shapeEq feasible).trans (ref.layout_record f i)⟩
+
+/-- Every AU candidate has its supplied class index. -/
 theorem CoveringExecutions.candidate_class
     {ref : Reference (sig := sig) (V := V) (D := D) (Cell := Cell)
       (State := State) (Location := Location) (Exit := Exit) (Encoding := Encoding) (Error := Error)}
     (covered : CoveringExecutions ref) (au : ∀ p, AUResult (sampleRecords covered p))
     (p : covered.PathShape) : covered.classOfLayout (layout (au p).candidate) = p := by
-  have coverage := covered.separating p
-  obtain ⟨sample, member⟩ := List.exists_mem_of_ne_nil (sampleRecords covered p) coverage.nonempty
-  obtain ⟨θ, reconstructed⟩ := (au p).sample_instance sample member
-  obtain ⟨f, initial, final, shapeEq, encodedEq, feasible⟩ := coverage.sampleMembership sample member
-  have sameLayout : layout (au p).candidate = layout sample := by
-    rw [← layout_specialize θ, reconstructed]
-  rw [sameLayout, ← encodedEq, ref.layout_record f initial]
+  obtain ⟨f, _, _, _, shapeEq, sameLayout⟩ := covered.candidate_source au p
+  rw [sameLayout]
   exact shapeEq
 
 /-- Any grounding of that candidate remains in the same class by construction. -/
