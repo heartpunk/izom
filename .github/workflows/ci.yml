@@ -2,38 +2,42 @@ name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  actions:
+    uses: heartpunk/ifrl/.github/workflows/actions-audit.yml@5f67049576962b25e664515a1b1db4b8dc6eeb24
+  lean:
+    uses: heartpunk/ifrl/.github/workflows/lean-baseline.yml@5f67049576962b25e664515a1b1db4b8dc6eeb24
+    with:
+      baseline-ref: 5f67049576962b25e664515a1b1db4b8dc6eeb24
+      nix-shell: ".#ci"
+      bazel: true
+      local-only: true
+      cachix-name: izom
+
   checks:
+    if: always()
+    needs: [actions, lean]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
-        with:
-          github_access_token: ${{ github.token }}
-          extra_nix_config: |
-            accept-flake-config = true
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
-        with:
-          name: izom
-          authToken: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.CACHIX_AUTH_TOKEN || '' }}
-      - name: Use HTTPS for public GitHub flake inputs
+      - name: Require the workflow audit and the complete Bazel graph
+        env:
+          AUDIT: ${{ needs.actions.result }}
+          GRAPH: ${{ needs.lean.result }}
+          VERIFIED: ${{ needs.lean.outputs.verified }}
         run: |
-          git config --global --add url.https://github.com/.insteadOf ssh://git@github.com/
-          git config --global --add url.https://github.com/.insteadOf git@github.com:
-      - name: Evaluate the pinned Nix flake
-        run: nix flake check --no-build --no-write-lock-file
-      - name: Build the default Lean target
-        run: nix develop --no-write-lock-file --command lake build
+          test "$AUDIT" = success
+          test "$GRAPH" = success
+          test "$VERIFIED" = true
