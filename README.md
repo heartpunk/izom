@@ -7,6 +7,10 @@ the Voogd composition algebra, and an exploratory glarp/glorp/florp setup.
 Enter `nix develop`, then run `lake build`. Elan uses the pinned `lean-toolchain`
 and may download it on first use. No executable exists yet.
 
+For CI run `nix develop .#ci --command bash .ci/lean.sh`. Bazel uses the
+pinned Lean 4.34.0 binary locally and checks the recovery theorem's axioms
+against the compiled module graph. The shared worker uses Lean 4.36.0.
+
 The exploratory `glarp-glorp-explorp` bookmark ended at
 [`015b645`](https://github.com/heartpunk/izom/commit/015b645588decb22e9932f6e78f00ffcb5384a27),
 an ancestor of `main`. No separate branch is needed. The current definitions

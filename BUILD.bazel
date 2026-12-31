@@ -1,0 +1,89 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# IZOM uses Lean 4.34. Compile with the Nix shell's pinned binary and keep
+# each transitive .olean available to importing modules in the sandbox.
+_IMPORTS = {
+    "Izom.AntiUnification": [
+        "Izom.NativeTerm",
+    ],
+    "Izom.BVTraceExecution": [
+        "Izom.BVTraceExpr",
+    ],
+    "Izom.BVTraceExpr": [
+        "Izom.VoogdAlgebra",
+    ],
+    "Izom.Coverage": [],
+    "Izom.FlorpInstantiation": [
+        "Izom.FlorpVoogd",
+    ],
+    "Izom.FlorpRecoveryGoal": [
+        "Izom.FlorpInstantiation",
+    ],
+    "Izom.FlorpVoogd": [
+        "Izom.GlarpGlorpFlorp",
+        "Izom.AntiUnification",
+        "Izom.VoogdAlgebra",
+    ],
+    "Izom.GlarpGlorpFlorp": [
+        "Izom.NativeTerm",
+        "Izom.Coverage",
+    ],
+    "Izom.Memo": [
+        "Izom.NativeTerm",
+    ],
+    "Izom.NativeTerm": [],
+    "Izom.VoogdAlgebra": [],
+    "Izom": [
+        "Izom.BVTraceExecution",
+        "Izom.NativeTerm",
+        "Izom.AntiUnification",
+        "Izom.Coverage",
+        "Izom.Memo",
+        "Izom.GlarpGlorpFlorp",
+        "Izom.FlorpVoogd",
+        "Izom.FlorpInstantiation",
+        "Izom.FlorpRecoveryGoal",
+    ],
+}
+
+[
+    genrule(
+        name = "compile_" + name,
+        srcs = [name.replace(".", "/") + ".lean"] + [":" + dep for dep in deps],
+        outs = [name.replace(".", "/") + ".olean"],
+        # Lean 4.34 resolves the sandbox input symlink outside its --root.
+        # Stage only this declared source, preserving its module path.
+        cmd = """
+set -euo pipefail
+root=$$(mktemp -d)
+trap 'rm -rf "$$root"' EXIT
+src="$(location %s)"
+mkdir -p "$$root/$$(dirname "$$src")"
+cp -L "$$src" "$$root/$$src"
+LEAN_PATH="$(RULEDIR)" "$$IZOM_LEAN" --root="$$root" -o "$@" "$$root/$$src"
+""" % (name.replace(".", "/") + ".lean"),
+        tags = ["no-remote"],
+    )
+    for name, deps in _IMPORTS.items()
+]
+
+[
+    filegroup(
+        name = name,
+        srcs = [":compile_" + name] + [":" + dep for dep in deps],
+    )
+    for name, deps in _IMPORTS.items()
+]
+
+_SOURCES = ["Izom.lean"] + glob(
+    ["Izom/**/*.lean"],
+    allow_empty = False,
+)
+
+sh_test(
+    name = "recovery_test",
+    srcs = [".ci/recovery.sh"],
+    args = ["$(rootpath %s)" % source for source in _SOURCES],
+    data = [":Izom"] + _SOURCES,
+    tags = ["no-remote"],
+)
